@@ -32,8 +32,31 @@ async function processUpload(req, res) {
   }
 
   try {
-    const candidates = await extractMedicineCandidates(req.file.buffer);
+    const extractedCandidates = await extractMedicineCandidates(
+      req.file.buffer,
+    );
 
+    // Load active medicines for stricter OCR matching.
+    const activeMedicines = await Medicine.findActive();
+
+    // Match whole medicine names or generic names within OCR text.
+    // Do not use category, strength, or dosage-form matches.
+    const candidates = extractedCandidates.filter((candidate) => {
+      const normalizedCandidate = String(candidate).toLowerCase();
+
+      return activeMedicines.some((medicine) => {
+        const names = [medicine.name, medicine.generic_name]
+          .filter(Boolean)
+          .map((name) => String(name).toLowerCase().trim());
+
+        return names.some((name) => {
+          const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const expression = new RegExp(`(^|\\W)${escaped}(?=$|\\W)`, "i");
+
+          return expression.test(normalizedCandidate);
+        });
+      });
+    });
     // Save candidates to session (no image buffer stored in session)
     req.session.prescription = {
       candidates: candidates && candidates.length > 0 ? candidates : [""],
@@ -56,7 +79,11 @@ async function processUpload(req, res) {
  * Show candidate medicine terms and database search matches for user confirmation.
  */
 async function getReview(req, res) {
-  if (!req.session || !req.session.prescription || !req.session.prescription.candidates) {
+  if (
+    !req.session ||
+    !req.session.prescription ||
+    !req.session.prescription.candidates
+  ) {
     req.flash("error", "Please upload a prescription image first.");
     return res.redirect("/prescription/upload");
   }
@@ -70,7 +97,18 @@ async function getReview(req, res) {
         const queryTerm = String(term || "").trim();
         let matches = [];
         if (queryTerm.length > 0) {
-          matches = await Medicine.search(queryTerm);
+          const results = await Medicine.search(queryTerm);
+
+          matches = results.filter((medicine) => {
+            const term = queryTerm.toLowerCase();
+
+            return [medicine.name, medicine.generic_name]
+              .filter(Boolean)
+              .some((name) => {
+                const normalized = String(name).toLowerCase();
+                return normalized.includes(term) || term.includes(normalized);
+              });
+          });
         }
         return {
           candidate: queryTerm,
@@ -119,7 +157,11 @@ async function postConfirm(req, res) {
       // Verify medicine exists and is active in DB
       try {
         const med = await Medicine.findById(id);
-        if (med && med.status === "active" && !validMedicineIds.includes(med.id)) {
+        if (
+          med &&
+          med.status === "active" &&
+          !validMedicineIds.includes(med.id)
+        ) {
           validMedicineIds.push(med.id);
         }
       } catch (err) {
@@ -185,10 +227,15 @@ async function getCompare(req, res) {
     );
 
     // Filter out any missing/null medicines
-    const validItems = items.filter((item) => item.medicine && item.medicine.status === "active");
+    const validItems = items.filter(
+      (item) => item.medicine && item.medicine.status === "active",
+    );
 
     if (validItems.length === 0) {
-      req.flash("error", "The selected medicines are no longer active or available.");
+      req.flash(
+        "error",
+        "The selected medicines are no longer active or available.",
+      );
       return res.redirect("/prescription/upload");
     }
 
@@ -202,10 +249,7 @@ async function getCompare(req, res) {
     });
   } catch (err) {
     console.error("Prescription compare error:", err);
-    req.flash(
-      "error",
-      "Could not perform price comparison. Please try again.",
-    );
+    req.flash("error", "Could not perform price comparison. Please try again.");
     return res.redirect("/prescription/upload");
   }
 }
