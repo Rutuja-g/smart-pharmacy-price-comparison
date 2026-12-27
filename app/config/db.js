@@ -8,7 +8,7 @@
  * The pool is created lazily and connection is NOT forced at app startup.
  * Use testDbConnection() to verify connectivity separately.
  */
-const fs = require("fs");
+
 const mysql = require("mysql2/promise");
 const config = require("./env");
 
@@ -19,13 +19,14 @@ const pool = mysql.createPool({
   user: config.db.user,
   password: config.db.password,
   database: config.db.database,
+
   ssl: config.isProduction
     ? {
-        ca: fs.readFileSync(process.env.DB_SSL_CA_PATH, "utf8"),
         minVersion: "TLSv1.2",
         rejectUnauthorized: true,
       }
     : undefined,
+
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -37,11 +38,14 @@ const pool = mysql.createPool({
  */
 async function testDbConnection() {
   const connection = await pool.getConnection();
+
   try {
     await connection.ping();
-    return { ok: true, message: "Database connection successful." };
+    return {
+      ok: true,
+      message: "Database connection successful.",
+    };
   } finally {
-    // Always release the connection back to the pool.
     connection.release();
   }
 }
