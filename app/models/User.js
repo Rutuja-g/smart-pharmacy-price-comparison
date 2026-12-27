@@ -146,6 +146,48 @@ async function countActiveAdminsExcept(excludeId) {
   return Number(rows[0].total || 0);
 }
 
+/**
+ * Find a user by their Google account ID.
+ */
+async function findByGoogleId(googleId) {
+  const [rows] = await pool.query(
+    "SELECT * FROM users WHERE google_id = ? LIMIT 1",
+    [googleId],
+  );
+
+  return rows.length > 0 ? rows[0] : null;
+}
+
+/**
+ * Link a verified Google account to an existing user.
+ * Only links when the account has no Google ID already.
+ */
+async function attachGoogleId(userId, googleId) {
+  const [result] = await pool.query(
+    `UPDATE users
+     SET google_id = ?
+     WHERE id = ? AND google_id IS NULL`,
+    [googleId, userId],
+  );
+
+  return result.affectedRows > 0;
+}
+
+/**
+ * Create a new account through verified Google authentication.
+ */
+async function createGoogleUser(userData) {
+  const { name, email, google_id } = userData;
+
+  const [result] = await pool.query(
+    `INSERT INTO users (name, email, google_id, password_hash, role)
+     VALUES (?, ?, ?, NULL, 'user')`,
+    [name, email, google_id],
+  );
+
+  return findById(result.insertId);
+}
+
 module.exports = {
   create,
   findByEmail,
@@ -156,4 +198,7 @@ module.exports = {
   countAll,
   countActive,
   countActiveAdminsExcept,
+  findByGoogleId,
+  attachGoogleId,
+  createGoogleUser,
 };

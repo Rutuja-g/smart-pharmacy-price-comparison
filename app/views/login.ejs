@@ -9,6 +9,14 @@
     </div>
 
 <%- include('partials/flash') %>
+<div class="google-login">
+  <a href="/auth/google" class="btn btn-block">
+    <span aria-hidden="true">G</span>
+    Continue with Google
+  </a>
+</div>
+
+<p class="auth-divider">OR</p>
 
     <form action="/login" method="POST" class="auth-form" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />

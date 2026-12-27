@@ -32,3 +32,5 @@ playwright-report/
 blob-report/
 # Tesseract OCR language data
 eng.traineddata
+# Local database certificate
+ca.pem

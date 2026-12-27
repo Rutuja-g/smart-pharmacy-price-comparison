@@ -17,7 +17,8 @@ const authController = require("../controllers/authController");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
-
+router.get("/auth/google", authController.getGoogleLogin);
+router.get("/auth/google/callback", authController.googleCallback);
 // Registration
 router.get("/register", authController.getRegister);
 router.post("/register", authController.postRegister);

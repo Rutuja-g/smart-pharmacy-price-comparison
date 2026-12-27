@@ -893,7 +893,24 @@ h4 {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
 }
+.google-login {
+  margin: 20px 0 12px;
+}
 
+.google-login a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.auth-divider {
+  text-align: center;
+  margin: 12px 0 20px;
+  color: #777;
+  font-size: 13px;
+}
 /* ============================================================
    15. Profile page
    ============================================================ */

@@ -9,7 +9,7 @@
 const path = require("path");
 const express = require("express");
 const session = require("express-session");
-
+const MySQLStore = require("express-mysql-session")(session);
 const config = require("./config/env");
 const indexRoutes = require("./routes/index");
 const flashMiddleware = require("./utils/flash");
@@ -38,8 +38,31 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ---------- Session ----------
+// ---------- Session ----------
+const fs = require("fs");
+
+const sessionStore = new MySQLStore({
+  host: config.db.host,
+  port: config.db.port,
+  user: config.db.user,
+  password: config.db.password,
+  database: config.db.database,
+  createDatabaseTable: true,
+  schema: {
+    tableName: "sessions",
+  },
+  ssl: config.isProduction
+    ? {
+        ca: fs.readFileSync(process.env.DB_SSL_CA_PATH, "utf8"),
+        minVersion: "TLSv1.2",
+        rejectUnauthorized: true,
+      }
+    : undefined,
+});
+
 app.use(
   session({
+    store: sessionStore,
     secret: config.session.secret,
     resave: false,
     saveUninitialized: false,
