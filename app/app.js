@@ -2,8 +2,7 @@
  * Express application configuration.
  *
  * This module builds and exports the configured Express app WITHOUT
- * starting the HTTP server. Keeping app setup separate from the server
- * listener makes the app easier to test and keeps concerns separated.
+ * starting the HTTP server.
  */
 
 const path = require("path");
@@ -11,6 +10,7 @@ const express = require("express");
 const session = require("express-session");
 const MySQLStore = require("express-mysql-session")(session);
 const config = require("./config/env");
+const { pool } = require("./config/db");
 const indexRoutes = require("./routes/index");
 const flashMiddleware = require("./utils/flash");
 const { csrfProtection } = require("./middleware/csrf");
@@ -20,7 +20,7 @@ const app = express();
 // ---------- Trust proxy ----------
 app.set("trust proxy", 1);
 
-// ---------- View engine (EJS) ----------
+// ---------- View engine ----------
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
@@ -32,23 +32,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ---------- Session ----------
-const sessionStore = new MySQLStore({
-  host: config.db.host,
-  port: config.db.port,
-  user: config.db.user,
-  password: config.db.password,
-  database: config.db.database,
-  createDatabaseTable: true,
-  schema: {
-    tableName: "sessions",
-  },
-  ssl: config.isProduction
-    ? {
-        minVersion: "TLSv1.2",
-        rejectUnauthorized: true,
-      }
-    : undefined,
-});
+// Reuse the existing mysql2 pool so the session store
+// uses the same TLS-enabled connection as the application.
+const sessionStore = new MySQLStore({}, pool);
 
 app.use(
   session({
@@ -68,7 +54,7 @@ app.use(
 // ---------- CSRF protection ----------
 app.use(csrfProtection);
 
-// ---------- Flash messages + current user for views ----------
+// ---------- Flash messages + current user ----------
 app.use(flashMiddleware);
 
 app.use((req, res, next) => {
@@ -96,6 +82,11 @@ app.use((err, req, res, next) => {
     stack: config.env === "development" ? err.stack : undefined,
     code: err.code,
   });
+
+  // Avoid attempting to send a second response.
+  if (res.headersSent) {
+    return next(err);
+  }
 
   const statusCode = err.status || 500;
 
